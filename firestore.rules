@@ -1,0 +1,39 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedInAndVerifiedInstitutionalUser() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string
+        && request.auth.token.email.matches('^[^@]+@([A-Za-z0-9-]+\\.)*ac\\.bd$');
+    }
+
+    match /notes/{noteId} {
+      allow read: if signedInAndVerifiedInstitutionalUser()
+                  && resource.data.userId == request.auth.uid;
+
+      allow create: if signedInAndVerifiedInstitutionalUser()
+                    && request.resource.data.keys().hasAll(['title', 'content', 'userId', 'createdAt'])
+                    && request.resource.data.keys().hasOnly(['title', 'content', 'userId', 'createdAt'])
+                    && request.resource.data.title is string
+                    && request.resource.data.content is string
+                    && request.resource.data.title.size() > 0
+                    && request.resource.data.content.size() > 0
+                    && request.resource.data.userId == request.auth.uid
+                    && request.resource.data.createdAt == request.time;
+
+      allow update: if signedInAndVerifiedInstitutionalUser()
+                    && resource.data.userId == request.auth.uid
+                    && request.resource.data.userId == resource.data.userId
+                    && request.resource.data.createdAt == resource.data.createdAt
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'content'])
+                    && request.resource.data.title is string
+                    && request.resource.data.content is string
+                    && request.resource.data.title.size() > 0
+                    && request.resource.data.content.size() > 0;
+
+      allow delete: if signedInAndVerifiedInstitutionalUser()
+                    && resource.data.userId == request.auth.uid;
+    }
+  }
+}
